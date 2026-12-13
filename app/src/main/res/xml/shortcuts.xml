@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="quick_capture"
+        android:enabled="true"
+        android:icon="@drawable/ic_launcher_foreground"
+        android:shortcutShortLabel="@string/shortcut_capture_short"
+        android:shortcutLongLabel="@string/shortcut_capture_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="lifeloop://capture"
+            android:targetPackage="com.aistudio.lifeloop.kxmpzq"
+            android:targetClass="com.example.MainActivity" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="open_promises"
+        android:enabled="true"
+        android:icon="@drawable/ic_launcher_foreground"
+        android:shortcutShortLabel="@string/shortcut_promises_short"
+        android:shortcutLongLabel="@string/shortcut_promises_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="lifeloop://promises"
+            android:targetPackage="com.aistudio.lifeloop.kxmpzq"
+            android:targetClass="com.example.MainActivity" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="open_briefing"
+        android:enabled="true"
+        android:icon="@drawable/ic_launcher_foreground"
+        android:shortcutShortLabel="@string/shortcut_briefing_short"
+        android:shortcutLongLabel="@string/shortcut_briefing_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="lifeloop://briefing"
+            android:targetPackage="com.aistudio.lifeloop.kxmpzq"
+            android:targetClass="com.example.MainActivity" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="open_followup"
+        android:enabled="true"
+        android:icon="@drawable/ic_launcher_foreground"
+        android:shortcutShortLabel="@string/shortcut_followup_short"
+        android:shortcutLongLabel="@string/shortcut_followup_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="lifeloop://followup"
+            android:targetPackage="com.aistudio.lifeloop.kxmpzq"
+            android:targetClass="com.example.MainActivity" />
+    </shortcut>
+</shortcuts>

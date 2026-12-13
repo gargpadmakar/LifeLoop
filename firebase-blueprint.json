@@ -1,0 +1,264 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User profile, appearance preferences, AI consent, and notification/privacy controls.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string", "description": "Optional user display name." },
+        "email": { "type": "string", "description": "Optional user email." },
+        "themeId": {
+          "type": "string",
+          "enum": ["midnight", "pure_light", "warm_sand", "forest", "ocean", "rose"],
+          "description": "Selected visual theme identifier."
+        },
+        "themeMode": {
+          "type": "string",
+          "enum": ["system", "light", "dark"],
+          "description": "Preferred system/light/dark behavior."
+        },
+        "reducedMotion": { "type": "boolean", "description": "Whether reduced motion is enabled." },
+        "notificationsEnabled": { "type": "boolean", "description": "Whether reminders and briefing alerts are enabled." },
+        "dailyBriefingTime": { "type": "string", "description": "Preferred daily briefing time (HH:mm)." },
+        "aiProcessingConsent": { "type": "boolean", "description": "Explicit consent for Gemini AI analysis." },
+        "reminderLeadHours": { "type": "integer", "description": "Lead time hours before deadlines to alert." },
+        "recurringDigestEnabled": { "type": "boolean", "description": "Whether recurring daily/overdue digest is enabled." },
+        "customReminderTime": { "type": "string", "description": "Custom reminder notification time (HH:mm)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "themeId", "themeMode", "reducedMotion", "notificationsEnabled", "createdAt", "updatedAt"]
+    },
+    "InboxItem": {
+      "title": "InboxItem",
+      "description": "Captured note, voice memo, screenshot, PDF, task, promise, or idea in Life Inbox.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "Primary title of the captured item." },
+        "notes": { "type": "string", "description": "Optional detailed context." },
+        "category": {
+          "type": "string",
+          "enum": ["task", "promise", "waiting", "memory", "idea"],
+          "description": "Inbox triage category."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["unread", "processed", "archived"],
+          "description": "Processing state."
+        },
+        "source": {
+          "type": "string",
+          "enum": ["quick_capture", "email", "meeting", "voice", "manual"],
+          "description": "Capture source."
+        },
+        "attachmentType": {
+          "type": "string",
+          "enum": ["none", "voice", "screenshot", "image", "pdf"],
+          "description": "Media attachment classification."
+        },
+        "attachmentLabel": { "type": "string", "description": "Human-readable attachment filename or label." },
+        "extractedSummary": { "type": "string", "description": "AI-extracted summary confirmed by user." },
+        "contentHash": { "type": "string", "description": "Normalized hash for duplicate capture detection." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["title", "category", "status", "source", "createdAt", "updatedAt"]
+    },
+    "PromiseItem": {
+      "title": "PromiseItem",
+      "description": "Personal or interpersonal commitment tracked in Promise Tracker.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "Commitment description." },
+        "personName": { "type": "string", "description": "Person associated with the commitment." },
+        "direction": {
+          "type": "string",
+          "enum": ["made_by_me", "made_to_me"],
+          "description": "Whether the commitment is made by or to the user."
+        },
+        "dueDateMillis": { "type": "integer", "description": "Target deadline in epoch milliseconds." },
+        "priority": {
+          "type": "string",
+          "enum": ["high", "medium", "low"],
+          "description": "Commitment priority."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "completed", "overdue", "deferred", "cancelled"],
+          "description": "Commitment lifecycle status."
+        },
+        "context": { "type": "string", "description": "Optional background context." },
+        "amountText": { "type": "string", "description": "Optional monetary or quantity amount." },
+        "followUpHistory": { "type": "array", "description": "Chronological follow-up log entries." },
+        "reminderMillis": { "type": "integer", "description": "Optional scheduled reminder timestamp." },
+        "recurrence": {
+          "type": "string",
+          "enum": ["none", "daily", "weekly", "monthly"],
+          "description": "Optional recurring reminder schedule."
+        },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["title", "personName", "direction", "dueDateMillis", "priority", "status", "createdAt", "updatedAt"]
+    },
+    "WaitingItem": {
+      "title": "WaitingItem",
+      "description": "Pending deliverable, refund, approval, repair, or response awaited from someone else.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "Item being awaited." },
+        "ownerName": { "type": "string", "description": "Person or team responsible." },
+        "expectedDateMillis": { "type": "integer", "description": "Expected completion date in epoch milliseconds." },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "followed_up", "received", "overdue"],
+          "description": "Tracking status."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["delivery", "refund", "bank_complaint", "approval", "document", "repair", "customer_response", "repayment", "other"],
+          "description": "Waiting-for category."
+        },
+        "lastFollowedUpMillis": { "type": "integer", "description": "Optional timestamp of last follow-up." },
+        "notes": { "type": "string", "description": "Optional follow-up notes." },
+        "followUpHistory": { "type": "array", "description": "Follow-up log entries." },
+        "nextAction": { "type": "string", "description": "Contextual next action recommendation." },
+        "reminderMillis": { "type": "integer", "description": "Optional scheduled follow-up reminder timestamp." },
+        "recurrence": {
+          "type": "string",
+          "enum": ["none", "daily", "weekly", "monthly"],
+          "description": "Optional recurring reminder schedule."
+        },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["title", "ownerName", "expectedDateMillis", "status", "createdAt", "updatedAt"]
+    },
+    "TimelineEvent": {
+      "title": "TimelineEvent",
+      "description": "Chronological activity across past and upcoming commitments.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "Event headline." },
+        "summary": { "type": "string", "description": "Optional event summary." },
+        "eventType": {
+          "type": "string",
+          "enum": ["commitment", "milestone", "follow_up", "capture", "briefing"],
+          "description": "Type of timeline entry."
+        },
+        "timestampMillis": { "type": "integer", "description": "Scheduled or historical epoch milliseconds." },
+        "completed": { "type": "boolean", "description": "Whether the event has been completed." },
+        "relatedPerson": { "type": "string", "description": "Optional related person." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["title", "eventType", "timestampMillis", "completed", "createdAt", "updatedAt"]
+    },
+    "LifeMemory": {
+      "title": "LifeMemory",
+      "description": "Structured personal knowledge record in Life Memory.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "Memory title." },
+        "content": { "type": "string", "description": "Detailed knowledge content." },
+        "sourceLabel": { "type": "string", "description": "Origin or context label." },
+        "tags": { "type": "array", "description": "Up to 10 topic tags." },
+        "pinned": { "type": "boolean", "description": "Whether the memory is pinned." },
+        "recordedDateMillis": { "type": "integer", "description": "Date recorded in epoch milliseconds." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["title", "content", "sourceLabel", "tags", "pinned", "recordedDateMillis", "createdAt", "updatedAt"]
+    },
+    "DailyBriefing": {
+      "title": "DailyBriefing",
+      "description": "Editorial daily briefing generated from user commitments and inbox.",
+      "type": "object",
+      "properties": {
+        "dateKey": { "type": "string", "description": "ISO date key (YYYY-MM-DD)." },
+        "headline": { "type": "string", "description": "Editorial headline for the day." },
+        "summary": { "type": "string", "description": "Editorial overview narrative." },
+        "focusItems": { "type": "array", "description": "Top priority items." },
+        "recommendations": { "type": "array", "description": "Actionable AI recommendations." },
+        "generatedByAi": { "type": "boolean", "description": "Whether produced via Firebase AI Logic." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["dateKey", "headline", "summary", "focusItems", "recommendations", "generatedByAi", "createdAt", "updatedAt"]
+    },
+    "FamilySpace": {
+      "title": "FamilySpace",
+      "description": "Optional permission-based shared household/team space with email invites.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Display name of the shared space." },
+        "ownerUid": { "type": "string", "description": "Firebase Auth UID of the space creator." },
+        "ownerEmail": { "type": "string", "description": "Normalized email of the space owner." },
+        "memberUids": { "type": "array", "description": "List of active member UIDs." },
+        "memberEmails": { "type": "array", "description": "List of active member emails." },
+        "pendingInviteEmails": { "type": "array", "description": "Normalized pending invitee email addresses." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "ownerUid", "memberUids", "memberEmails", "pendingInviteEmails", "createdAt", "updatedAt"]
+    },
+    "SharedCommitment": {
+      "title": "SharedCommitment",
+      "description": "Shared commitment or responsibility inside a Family Space.",
+      "type": "object",
+      "properties": {
+        "spaceId": { "type": "string" },
+        "title": { "type": "string" },
+        "assignedToName": { "type": "string" },
+        "itemKind": { "type": "string", "enum": ["promise", "waiting", "task"] },
+        "dueDateMillis": { "type": "integer" },
+        "status": { "type": "string", "enum": ["open", "completed"] },
+        "notes": { "type": "string" },
+        "createdByUid": { "type": "string" },
+        "createdByName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["spaceId", "title", "assignedToName", "itemKind", "dueDateMillis", "status", "createdByUid", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated user's profile and multi-theme preferences."
+    },
+    "/users/{userId}/inboxItems/{itemId}": {
+      "schema": { "$ref": "#/entities/InboxItem" },
+      "description": "User's Life Inbox captured items."
+    },
+    "/users/{userId}/promises/{promiseId}": {
+      "schema": { "$ref": "#/entities/PromiseItem" },
+      "description": "User's Promise Tracker commitments."
+    },
+    "/users/{userId}/waitingItems/{waitingId}": {
+      "schema": { "$ref": "#/entities/WaitingItem" },
+      "description": "User's Waiting For items."
+    },
+    "/users/{userId}/timelineEvents/{eventId}": {
+      "schema": { "$ref": "#/entities/TimelineEvent" },
+      "description": "User's chronological Timeline events."
+    },
+    "/users/{userId}/memories/{memoryId}": {
+      "schema": { "$ref": "#/entities/LifeMemory" },
+      "description": "User's Life Memory knowledge records."
+    },
+    "/users/{userId}/briefings/{briefingId}": {
+      "schema": { "$ref": "#/entities/DailyBriefing" },
+      "description": "User's Daily Briefing summaries."
+    },
+    "/familySpaces/{spaceId}": {
+      "schema": { "$ref": "#/entities/FamilySpace" },
+      "description": "Optional permission-based shared Family Space."
+    },
+    "/familySpaces/{spaceId}/sharedItems/{itemId}": {
+      "schema": { "$ref": "#/entities/SharedCommitment" },
+      "description": "Shared commitments inside a Family Space."
+    }
+  }
+}

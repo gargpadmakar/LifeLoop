@@ -1,0 +1,446 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default-deny everything not explicitly matched
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Shared Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidCreatedTimestamps(data) {
+      return data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidUpdatedTimestamps(data) {
+      return data.createdAt == existing().createdAt &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // Validation Helpers
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.themeId in ['midnight', 'pure_light', 'warm_sand', 'forest', 'ocean', 'rose'] &&
+             data.themeMode in ['system', 'light', 'dark'] &&
+             data.reducedMotion is bool &&
+             data.notificationsEnabled is bool &&
+             (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 100)) &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 160)) &&
+             (!('dailyBriefingTime' in data) || (data.dailyBriefingTime is string && data.dailyBriefingTime.size() <= 10)) &&
+             (!('aiProcessingConsent' in data) || data.aiProcessingConsent is bool) &&
+             (!('reminderLeadHours' in data) || (data.reminderLeadHours is int && data.reminderLeadHours >= 0 && data.reminderLeadHours <= 168)) &&
+             (!('recurringDigestEnabled' in data) || data.recurringDigestEnabled is bool) &&
+             (!('customReminderTime' in data) || (data.customReminderTime is string && data.customReminderTime.size() <= 10));
+    }
+
+    function isValidInboxItem(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 2000)) &&
+             data.category in ['task', 'promise', 'waiting', 'memory', 'idea'] &&
+             data.status in ['unread', 'processed', 'archived'] &&
+             data.source in ['quick_capture', 'email', 'meeting', 'voice', 'manual'] &&
+             (!('attachmentType' in data) || data.attachmentType in ['none', 'voice', 'screenshot', 'image', 'pdf']) &&
+             (!('attachmentLabel' in data) || (data.attachmentLabel is string && data.attachmentLabel.size() <= 160)) &&
+             (!('extractedSummary' in data) || (data.extractedSummary is string && data.extractedSummary.size() <= 1000)) &&
+             (!('contentHash' in data) || (data.contentHash is string && data.contentHash.size() <= 128));
+    }
+
+    function isValidPromiseItem(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.personName is string && data.personName.size() >= 1 && data.personName.size() <= 80 &&
+             data.direction in ['made_by_me', 'made_to_me'] &&
+             data.dueDateMillis is int && data.dueDateMillis > 0 &&
+             data.priority in ['high', 'medium', 'low'] &&
+             data.status in ['active', 'completed', 'overdue', 'deferred', 'cancelled'] &&
+             (!('context' in data) || (data.context is string && data.context.size() <= 500)) &&
+             (!('amountText' in data) || (data.amountText is string && data.amountText.size() <= 60)) &&
+             (!('followUpHistory' in data) || (data.followUpHistory is list && data.followUpHistory.size() <= 20 && (data.followUpHistory.size() == 0 || (data.followUpHistory[0] is string && data.followUpHistory[0].size() <= 240)))) &&
+             (!('reminderMillis' in data) || (data.reminderMillis is int && data.reminderMillis > 0)) &&
+             (!('recurrence' in data) || data.recurrence in ['none', 'daily', 'weekly', 'monthly']);
+    }
+
+    function isValidWaitingItem(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 80 &&
+             data.expectedDateMillis is int && data.expectedDateMillis > 0 &&
+             data.status in ['pending', 'followed_up', 'received', 'overdue'] &&
+             (!('category' in data) || data.category in ['delivery', 'refund', 'bank_complaint', 'approval', 'document', 'repair', 'customer_response', 'repayment', 'other']) &&
+             (!('lastFollowedUpMillis' in data) || (data.lastFollowedUpMillis is int && data.lastFollowedUpMillis > 0)) &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 500)) &&
+             (!('followUpHistory' in data) || (data.followUpHistory is list && data.followUpHistory.size() <= 20 && (data.followUpHistory.size() == 0 || (data.followUpHistory[0] is string && data.followUpHistory[0].size() <= 240)))) &&
+             (!('nextAction' in data) || (data.nextAction is string && data.nextAction.size() <= 240)) &&
+             (!('reminderMillis' in data) || (data.reminderMillis is int && data.reminderMillis > 0)) &&
+             (!('recurrence' in data) || data.recurrence in ['none', 'daily', 'weekly', 'monthly']);
+    }
+
+    function isValidTimelineEvent(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             (!('summary' in data) || (data.summary is string && data.summary.size() <= 500)) &&
+             data.eventType in ['commitment', 'milestone', 'follow_up', 'capture', 'briefing'] &&
+             data.timestampMillis is int && data.timestampMillis > 0 &&
+             data.completed is bool &&
+             (!('relatedPerson' in data) || (data.relatedPerson is string && data.relatedPerson.size() <= 80));
+    }
+
+    function isValidLifeMemory(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.content is string && data.content.size() >= 1 && data.content.size() <= 4000 &&
+             data.sourceLabel is string && data.sourceLabel.size() >= 1 && data.sourceLabel.size() <= 100 &&
+             data.tags is list && data.tags.size() <= 10 &&
+             (data.tags.size() == 0 || (data.tags[0] is string && data.tags[0].size() <= 40)) &&
+             data.pinned is bool &&
+             data.recordedDateMillis is int && data.recordedDateMillis > 0;
+    }
+
+    function isValidDailyBriefing(data) {
+      return data.dateKey is string && data.dateKey.size() >= 8 && data.dateKey.size() <= 20 &&
+             data.headline is string && data.headline.size() >= 1 && data.headline.size() <= 200 &&
+             data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 2000 &&
+             data.focusItems is list && data.focusItems.size() <= 8 &&
+             (data.focusItems.size() == 0 || (data.focusItems[0] is string && data.focusItems[0].size() <= 200)) &&
+             data.recommendations is list && data.recommendations.size() <= 8 &&
+             (data.recommendations.size() == 0 || (data.recommendations[0] is string && data.recommendations[0].size() <= 240)) &&
+             data.generatedByAi is bool;
+    }
+
+    function isValidFamilySpace(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+             (!('ownerEmail' in data) || (data.ownerEmail is string && data.ownerEmail.size() <= 160)) &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 12 &&
+             data.ownerUid in data.memberUids &&
+             data.memberEmails is list && data.memberEmails.size() <= 12 &&
+             data.pendingInviteEmails is list && data.pendingInviteEmails.size() <= 12;
+    }
+
+    function isValidSharedCommitment(data, spaceId) {
+      return data.spaceId is string && data.spaceId == spaceId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.assignedToName is string && data.assignedToName.size() >= 1 && data.assignedToName.size() <= 80 &&
+             data.itemKind in ['promise', 'waiting', 'task'] &&
+             data.dueDateMillis is int && data.dueDateMillis > 0 &&
+             data.status in ['open', 'completed'] &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 500)) &&
+             data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+             (!('createdByName' in data) || (data.createdByName is string && data.createdByName.size() <= 100));
+    }
+
+    function authEmailLower() {
+      return request.auth.token.email != null ? request.auth.token.email.lower() : '';
+    }
+
+    // User Profile & Preferences (PII isolated strictly to owner)
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       isValidCreatedTimestamps(incoming()) &&
+                       incoming().keys().hasAll(['userId', 'themeId', 'themeMode', 'reducedMotion', 'notificationsEnabled', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'email', 'themeId', 'themeMode', 'reducedMotion',
+                         'notificationsEnabled', 'dailyBriefingTime', 'aiProcessingConsent',
+                         'reminderLeadHours', 'recurringDigestEnabled', 'customReminderTime',
+                         'createdAt', 'updatedAt'
+                       ]);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       isValidUpdatedTimestamps(incoming()) &&
+                       incoming().userId == existing().userId && (
+                         // Action: Appearance theme update
+                         incoming().diff(existing()).affectedKeys().hasOnly(['themeId', 'themeMode', 'reducedMotion', 'updatedAt']) ||
+                         // Action: Notification & reminder preferences update
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'notificationsEnabled', 'dailyBriefingTime', 'reminderLeadHours',
+                           'recurringDigestEnabled', 'customReminderTime', 'updatedAt'
+                         ]) ||
+                         // Action: AI processing consent toggle
+                         incoming().diff(existing()).affectedKeys().hasOnly(['aiProcessingConsent', 'updatedAt']) ||
+                         // Action: Profile sync update
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'displayName', 'email', 'themeId', 'themeMode', 'reducedMotion',
+                           'notificationsEnabled', 'dailyBriefingTime', 'aiProcessingConsent',
+                           'reminderLeadHours', 'recurringDigestEnabled', 'customReminderTime', 'updatedAt'
+                         ])
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // Life Inbox
+      match /inboxItems/{itemId} {
+        allow get: if isOwner(userId) && isValidId(itemId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(itemId) &&
+                         isValidInboxItem(incoming()) &&
+                         isValidCreatedTimestamps(incoming()) &&
+                         incoming().keys().hasAll(['title', 'category', 'status', 'source', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly([
+                           'title', 'notes', 'category', 'status', 'source',
+                           'attachmentType', 'attachmentLabel', 'extractedSummary', 'contentHash',
+                           'createdAt', 'updatedAt'
+                         ]);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(itemId) &&
+                         isValidInboxItem(incoming()) &&
+                         isValidUpdatedTimestamps(incoming()) &&
+                         existing().status != 'archived' && (
+                           // Action: Triage / status update
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'category', 'updatedAt']) ||
+                           // Action: Edit content
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'title', 'notes', 'category', 'status', 'extractedSummary', 'contentHash', 'updatedAt'
+                           ])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(itemId);
+      }
+
+      // Promise Tracker
+      match /promises/{promiseId} {
+        allow get: if isOwner(userId) && isValidId(promiseId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(promiseId) &&
+                         isValidPromiseItem(incoming()) &&
+                         isValidCreatedTimestamps(incoming()) &&
+                         incoming().keys().hasAll(['title', 'personName', 'direction', 'dueDateMillis', 'priority', 'status', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly([
+                           'title', 'personName', 'direction', 'dueDateMillis', 'priority', 'status',
+                           'context', 'amountText', 'followUpHistory', 'reminderMillis', 'recurrence',
+                           'createdAt', 'updatedAt'
+                         ]);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(promiseId) &&
+                         isValidPromiseItem(incoming()) &&
+                         isValidUpdatedTimestamps(incoming()) &&
+                         existing().status != 'completed' &&
+                         existing().status != 'cancelled' && (
+                           // Action: Status change (complete / defer / cancel / overdue / activate)
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
+                           // Action: Log follow-up history
+                           incoming().diff(existing()).affectedKeys().hasOnly(['followUpHistory', 'updatedAt']) ||
+                           // Action: Edit details
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'title', 'personName', 'direction', 'dueDateMillis', 'priority', 'status',
+                             'context', 'amountText', 'reminderMillis', 'recurrence', 'followUpHistory', 'updatedAt'
+                           ])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(promiseId);
+      }
+
+      // Waiting For
+      match /waitingItems/{waitingId} {
+        allow get: if isOwner(userId) && isValidId(waitingId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(waitingId) &&
+                         isValidWaitingItem(incoming()) &&
+                         isValidCreatedTimestamps(incoming()) &&
+                         incoming().keys().hasAll(['title', 'ownerName', 'expectedDateMillis', 'status', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly([
+                           'title', 'ownerName', 'expectedDateMillis', 'status', 'category',
+                           'lastFollowedUpMillis', 'notes', 'followUpHistory', 'nextAction',
+                           'reminderMillis', 'recurrence', 'createdAt', 'updatedAt'
+                         ]);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(waitingId) &&
+                         isValidWaitingItem(incoming()) &&
+                         isValidUpdatedTimestamps(incoming()) &&
+                         existing().status != 'received' && (
+                           // Action: Follow-up or mark received
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'lastFollowedUpMillis', 'followUpHistory', 'updatedAt']) ||
+                           // Action: Edit details
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'title', 'ownerName', 'expectedDateMillis', 'status', 'category',
+                             'lastFollowedUpMillis', 'notes', 'followUpHistory', 'nextAction',
+                             'reminderMillis', 'recurrence', 'updatedAt'
+                           ])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(waitingId);
+      }
+
+      // Timeline Events
+      match /timelineEvents/{eventId} {
+        allow get: if isOwner(userId) && isValidId(eventId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(eventId) &&
+                         isValidTimelineEvent(incoming()) &&
+                         isValidCreatedTimestamps(incoming()) &&
+                         incoming().keys().hasAll(['title', 'eventType', 'timestampMillis', 'completed', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['title', 'summary', 'eventType', 'timestampMillis', 'completed', 'relatedPerson', 'createdAt', 'updatedAt']);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(eventId) &&
+                         isValidTimelineEvent(incoming()) &&
+                         isValidUpdatedTimestamps(incoming()) && (
+                           // Action: Toggle completion
+                           incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'updatedAt']) ||
+                           // Action: Edit event
+                           incoming().diff(existing()).affectedKeys().hasOnly(['title', 'summary', 'eventType', 'timestampMillis', 'completed', 'relatedPerson', 'updatedAt'])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(eventId);
+      }
+
+      // Life Memory
+      match /memories/{memoryId} {
+        allow get: if isOwner(userId) && isValidId(memoryId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(memoryId) &&
+                         isValidLifeMemory(incoming()) &&
+                         isValidCreatedTimestamps(incoming()) &&
+                         incoming().keys().hasAll(['title', 'content', 'sourceLabel', 'tags', 'pinned', 'recordedDateMillis', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['title', 'content', 'sourceLabel', 'tags', 'pinned', 'recordedDateMillis', 'createdAt', 'updatedAt']);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(memoryId) &&
+                         isValidLifeMemory(incoming()) &&
+                         isValidUpdatedTimestamps(incoming()) && (
+                           // Action: Pin toggle
+                           incoming().diff(existing()).affectedKeys().hasOnly(['pinned', 'updatedAt']) ||
+                           // Action: Edit memory
+                           incoming().diff(existing()).affectedKeys().hasOnly(['title', 'content', 'sourceLabel', 'tags', 'pinned', 'recordedDateMillis', 'updatedAt'])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(memoryId);
+      }
+
+      // Daily Briefings
+      match /briefings/{briefingId} {
+        allow get: if isOwner(userId) && isValidId(briefingId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(briefingId) &&
+                         isValidDailyBriefing(incoming()) &&
+                         isValidCreatedTimestamps(incoming()) &&
+                         incoming().keys().hasAll(['dateKey', 'headline', 'summary', 'focusItems', 'recommendations', 'generatedByAi', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['dateKey', 'headline', 'summary', 'focusItems', 'recommendations', 'generatedByAi', 'createdAt', 'updatedAt']);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(briefingId) &&
+                         isValidDailyBriefing(incoming()) &&
+                         isValidUpdatedTimestamps(incoming()) &&
+                         incoming().dateKey == existing().dateKey &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['headline', 'summary', 'focusItems', 'recommendations', 'generatedByAi', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(briefingId);
+      }
+    }
+
+    // Optional Permission-Based Family Sharing (strictly separated from private /users/{uid})
+    match /familySpaces/{spaceId} {
+      allow get, list: if isSignedIn() && (
+        request.auth.uid in existing().memberUids ||
+        (authEmailLower() != '' && authEmailLower() in existing().pendingInviteEmails)
+      );
+
+      allow create: if isSignedIn() &&
+                       isValidId(spaceId) &&
+                       isValidFamilySpace(incoming()) &&
+                       isValidCreatedTimestamps(incoming()) &&
+                       incoming().ownerUid == request.auth.uid &&
+                       request.auth.uid in incoming().memberUids &&
+                       incoming().keys().hasAll(['name', 'ownerUid', 'memberUids', 'memberEmails', 'pendingInviteEmails', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['name', 'ownerUid', 'ownerEmail', 'memberUids', 'memberEmails', 'pendingInviteEmails', 'createdAt', 'updatedAt']);
+
+      allow update: if isSignedIn() &&
+                       isValidId(spaceId) &&
+                       isValidFamilySpace(incoming()) &&
+                       isValidUpdatedTimestamps(incoming()) &&
+                       incoming().ownerUid == existing().ownerUid && (
+                         // Action: Owner manages name, invitations, or revokes member access
+                         (existing().ownerUid == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'memberUids', 'memberEmails', 'pendingInviteEmails', 'updatedAt'])) ||
+                         // Action: Invitee accepts invitation
+                         (authEmailLower() != '' &&
+                          authEmailLower() in existing().pendingInviteEmails &&
+                          !(authEmailLower() in incoming().pendingInviteEmails) &&
+                          request.auth.uid in incoming().memberUids &&
+                          !(request.auth.uid in existing().memberUids) &&
+                          incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+                          incoming().memberUids.hasAll(existing().memberUids) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'memberEmails', 'pendingInviteEmails', 'updatedAt'])) ||
+                         // Action: Invitee declines invitation
+                         (authEmailLower() != '' &&
+                          authEmailLower() in existing().pendingInviteEmails &&
+                          !(authEmailLower() in incoming().pendingInviteEmails) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['pendingInviteEmails', 'updatedAt'])) ||
+                         // Action: Non-owner member leaves space
+                         (request.auth.uid in existing().memberUids &&
+                          request.auth.uid != existing().ownerUid &&
+                          !(request.auth.uid in incoming().memberUids) &&
+                          existing().memberUids.hasAll(incoming().memberUids) &&
+                          incoming().memberUids.size() == existing().memberUids.size() - 1 &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'memberEmails', 'updatedAt']))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(spaceId) && existing().ownerUid == request.auth.uid;
+
+      match /sharedItems/{itemId} {
+        function isSpaceMember() {
+          return isSignedIn() &&
+                 request.auth.uid in get(/databases/$(database)/documents/familySpaces/$(spaceId)).data.memberUids;
+        }
+
+        allow get, list: if isSpaceMember();
+
+        allow create: if isSpaceMember() &&
+                         isValidId(itemId) &&
+                         isValidSharedCommitment(incoming(), spaceId) &&
+                         isValidCreatedTimestamps(incoming()) &&
+                         incoming().createdByUid == request.auth.uid &&
+                         incoming().keys().hasAll(['spaceId', 'title', 'assignedToName', 'itemKind', 'dueDateMillis', 'status', 'createdByUid', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['spaceId', 'title', 'assignedToName', 'itemKind', 'dueDateMillis', 'status', 'notes', 'createdByUid', 'createdByName', 'createdAt', 'updatedAt']);
+
+        allow update: if isSpaceMember() &&
+                         isValidId(itemId) &&
+                         isValidSharedCommitment(incoming(), spaceId) &&
+                         isValidUpdatedTimestamps(incoming()) &&
+                         incoming().spaceId == existing().spaceId &&
+                         incoming().createdByUid == existing().createdByUid &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'assignedToName', 'itemKind', 'dueDateMillis', 'status', 'notes', 'updatedAt']);
+
+        allow delete: if isSpaceMember() && isValidId(itemId);
+      }
+    }
+  }
+}

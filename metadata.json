@@ -1,0 +1,6 @@
+{
+  "name": "LifeLoop",
+  "description": "Personal commitment tracker, life inbox, memory archive, and editorial daily briefing app with a multi-theme design system.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

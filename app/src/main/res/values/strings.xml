@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">LifeLoop</string>
+    <string name="widget_description">Track open promises, overdue items, waiting-for handoffs, and quick capture from your home screen.</string>
+    <string name="shortcut_capture_short">Quick Capture</string>
+    <string name="shortcut_capture_long">Capture a note, promise, or task</string>
+    <string name="shortcut_promises_short">Promises</string>
+    <string name="shortcut_promises_long">Open Promise Tracker</string>
+    <string name="shortcut_briefing_short">Briefing</string>
+    <string name="shortcut_briefing_long">Open Daily Briefing</string>
+    <string name="shortcut_followup_short">Follow-Up</string>
+    <string name="shortcut_followup_long">Open Follow-Up Center</string>
+</resources>
